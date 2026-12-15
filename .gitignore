@@ -1,0 +1,37 @@
+# notas
+scripts/notas/
+
+# instrucciones
+siguientes_instrucciones.md
+
+# Archivos secundarios
+informes/
+papeleria/
+Articulos/
+
+# venv
+casa_venv/
+
+# Datos de entrada (PHANGS-ALMA, ~1.8 GB)
+scripts/data_cubes/
+*.fits
+
+# Resultados generados por el pipeline (se suben solo figuras y tablas)
+scripts/output/*
+!scripts/output/figuras/
+!scripts/output/tablas/
+scripts_guias/output/
+
+# CASA
+*.log
+*.last
+*.image/
+
+# Python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Sistema
+.DS_Store
+Captura*.png
