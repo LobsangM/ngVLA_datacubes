@@ -115,8 +115,9 @@ def correr_galaxia(galaxia):
         borrar(imagen_z)
 
     borrar(nativa)
-    figura_resumen(galaxia, resultados, cfg.REDSHIFTS, cfg.BEAMS,
-                   nativo, pixel_nat, beam_nat)
+    for momento in ("mom0", "mom1", "mom2"):
+        figura_resumen(galaxia, resultados, cfg.REDSHIFTS, cfg.BEAMS,
+                       nativo, pixel_nat, beam_nat, momento)
     tabla_resumen(galaxia, filas)
     print(f"NGC{galaxia} terminada en {time() - t0:.1f} s")
 

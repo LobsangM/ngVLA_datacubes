@@ -62,8 +62,9 @@ def _panel(ax, mapa, titulo, pixel, beam, cmap, etiqueta, vmin=None, vmax=None):
     nx, ny = mapa.shape
     ext = [-nx / 2 * pixel, nx / 2 * pixel, -ny / 2 * pixel, ny / 2 * pixel]
     im = ax.imshow(mapa.T, origin="lower", extent=ext, cmap=cmap, vmin=vmin, vmax=vmax)
-    ax.add_patch(Circle((ext[0] + 0.8 * beam, ext[2] + 0.8 * beam), beam / 2,
-                        fill=False, ec="k", lw=1.2))
+    centro = (ext[0] + 0.8 * beam, ext[2] + 0.8 * beam)
+    ax.add_patch(Circle(centro, beam / 2, fill=False, ec="w", lw=2.4))
+    ax.add_patch(Circle(centro, beam / 2, fill=False, ec="k", lw=1.2))
     ax.set_title(titulo, fontsize=10)
     ax.set_xlabel("arcsec")
     plt.colorbar(im, ax=ax, fraction=0.046, label=etiqueta)
@@ -72,8 +73,8 @@ def _panel(ax, mapa, titulo, pixel, beam, cmap, etiqueta, vmin=None, vmax=None):
 def figura_caso(nombre, sin_ruido, ruido, pixel, beam, carpeta):
     carpeta.mkdir(parents=True, exist_ok=True)
     filas = [("mom0", "Jy/beam km/s", "inferno"),
-             ("mom1", "km/s", "RdBu_r"),
-             ("mom2", "km/s", "viridis")]
+             ("mom1", "km/s", "inferno"),
+             ("mom2", "km/s", "inferno")]
     ncol = 3 if ruido is not None else 1
     fig, axes = plt.subplots(3, ncol, figsize=(5 * ncol, 13), squeeze=False)
     for i, (k, unidad, cmap) in enumerate(filas):
@@ -83,7 +84,7 @@ def figura_caso(nombre, sin_ruido, ruido, pixel, beam, carpeta):
             _panel(axes[i, 1], ruido[k], f"{k} con ruido", pixel, beam, cmap, unidad, vmin, vmax)
             d = ruido[k] - sin_ruido[k]
             lim = np.nanpercentile(np.abs(d), 99) if np.isfinite(d).any() else 1.0
-            _panel(axes[i, 2], d, f"{k} ruido - sin ruido", pixel, beam,
+            _panel(axes[i, 2], d, f"{k} diferencia (con ruido − sin ruido)", pixel, beam,
                    "bwr", unidad, -lim, lim)
     fig.suptitle(nombre)
     fig.tight_layout()

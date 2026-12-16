@@ -1,7 +1,8 @@
 # Figura resumen y tabla resumen de la recuperación de la cinemática
 #
-#  - figura_resumen: campo de velocidades (mom1), filas = z,
-#    columnas = nativo + beams
+#  - figura_resumen: un momento (mom0, mom1 o mom2), filas = z,
+#    columnas = nativo + beams; todo en inferno.
+#    Se guarda en figuras/ngcXXXX/resumen_mom/
 #  - tabla_resumen: tabla de métricas en CSV y TXT
 
 import numpy as np
@@ -11,29 +12,65 @@ from src.config import OUT_FIG, OUT_TAB
 from src.compared.metricas import _panel
 
 
-def figura_resumen(galaxia, resultados, redshifts, beams, nativo, pixel_nativo, beam_nativo):
-    """Campo de velocidades (mom1): filas = z, columnas = nativo + beams."""
+# momento -> (descripción, unidad nativa, unidad a z, escala común a todos los paneles)
+#  - mom0: escala propia por panel; el flujo cae varios órdenes con z y el
+#    nativo está en K km/s, así que una escala común no se vería
+#  - mom1: escala del nativo, para comparar el campo de velocidades directamente
+#  - mom2: escala común de todos los paneles, para que se vea cuánto se infla σ
+MOMENTOS_RESUMEN = {
+    "mom0": ("intensidad integrada", "K km/s", "Jy/beam km/s", None),
+    "mom1": ("campo de velocidades", "km/s", "km/s", "nativo"),
+    "mom2": ("dispersión de velocidades", "km/s", "km/s", "todos"),
+}
+
+
+def figura_resumen(galaxia, resultados, redshifts, beams, nativo, pixel_nativo, beam_nativo,
+                   momento="mom1"):
+    """Un momento (mom0, mom1 o mom2): filas = z, columnas = nativo + beams."""
+    descripcion, unidad_nat, unidad_z, escala = MOMENTOS_RESUMEN[momento]
     fig, axes = plt.subplots(len(redshifts), len(beams) + 1,
                              figsize=(4.2 * (len(beams) + 1), 3.8 * len(redshifts)),
                              squeeze=False)
-    vmin, vmax = np.nanpercentile(nativo["mom1"], [2, 98])
+
+    # caso mostrado en cada panel: con ruido si existe, si no sin ruido
+    casos = {}
+    for clave, r in resultados.items():
+        if r["ruido"] is not None:
+            casos[clave] = (r["ruido"], "con ruido", r["pixel"])
+        else:
+            casos[clave] = (r["sin_ruido"], "sin ruido", r["pixel"])
+
+    if escala == "nativo":
+        lim = np.nanpercentile(nativo[momento], [2, 98])
+    elif escala == "todos":
+        valores = [nativo[momento].ravel()] + [c[0][momento].ravel() for c in casos.values()]
+        lim = np.nanpercentile(np.concatenate(valores), [2, 98])
+    else:
+        lim = None
+
+    def _limites(mapa):
+        if lim is not None:
+            return lim
+        if not np.isfinite(mapa).any():
+            return None, None
+        return np.nanpercentile(mapa, [1, 99])
+
     for i, z in enumerate(redshifts):
-        _panel(axes[i, 0], nativo["mom1"], "mom1 nativo (PHANGS)", pixel_nativo,
-               beam_nativo, "inferno", "km/s", vmin, vmax)
+        _panel(axes[i, 0], nativo[momento], f"{momento} nativo (PHANGS)", pixel_nativo,
+               beam_nativo, "inferno", unidad_nat, *_limites(nativo[momento]))
         for j, b in enumerate(beams):
-            r = resultados.get((z, b))
             ax = axes[i, j + 1]
-            if r is None:
+            if (z, b) not in casos:
                 ax.axis("off")
                 continue
-            caso = r["ruido"] if r["ruido"] is not None else r["sin_ruido"]
-            tipo = "con ruido" if r["ruido"] is not None else "sin ruido"
-            _panel(ax, caso["mom1"], f"z={z}, beam={b}\" ({tipo})", r["pixel"], b,
-                   "inferno", "km/s", vmin, vmax)
-    fig.suptitle(f"NGC{galaxia}: campo de velocidades CO(2-1) vs z y beam")
+            caso, tipo, pixel = casos[(z, b)]
+            _panel(ax, caso[momento], f"z={z}, beam={b}\" ({tipo})", pixel, b,
+                   "inferno", unidad_z, *_limites(caso[momento]))
+    fig.suptitle(f"NGC{galaxia}: {descripcion} CO(2-1) vs z y beam")
     fig.tight_layout()
-    OUT_FIG.mkdir(parents=True, exist_ok=True)
-    fig.savefig(OUT_FIG / f"ngc{galaxia}_resumen_mom1.png", dpi=130)
+    carpeta = OUT_FIG / f"ngc{galaxia}" / "resumen_mom"
+    carpeta.mkdir(parents=True, exist_ok=True)
+    fig.savefig(carpeta / f"ngc{galaxia}_resumen_{momento}.png", dpi=130)
     plt.close(fig)
 
 
